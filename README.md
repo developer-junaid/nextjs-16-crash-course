@@ -4,6 +4,8 @@
 
 **Stack:** Next.js 16.1.1 • React 19 • TypeScript • Tailwind CSS 4
 
+🎬 **Learned from:** [Next.js 16 Crash Course on YouTube](https://youtu.be/I1V9YWqRIeI)
+
 ---
 
 ## 📑 Table of Contents
@@ -586,6 +588,7 @@ Adapters let hosting providers customize the build pipeline.
 
 ## 🔗 Useful Links
 
+- 🎬 [Next.js 16 Crash Course (YouTube)](https://youtu.be/I1V9YWqRIeI?si=wh4lExGIRdxh9poy) - Source tutorial
 - [Next.js 16 Docs](https://nextjs.org/docs)
 - [React 19 Docs](https://react.dev)
 - [Tailwind CSS 4](https://tailwindcss.com)
