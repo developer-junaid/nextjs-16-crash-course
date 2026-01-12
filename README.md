@@ -1,162 +1,597 @@
-## Learnings
+# 📚 Next.js 16 Reference Guide
 
-- Turbopack - Makes Compile Faster on Refresh
-- layout.tsx - Root of the app
+> A comprehensive reference for Next.js 16 concepts with working examples. Use this as a boilerplate or quick lookup for common patterns.
 
-### Where to use Server components
+**Stack:** Next.js 16.1.1 • React 19 • TypeScript • Tailwind CSS 4
 
-- Server components build the html and send to the browser
-- Good for keeping confidential, data
-- Good if you want direct access to server resources
+---
 
-But
+## 📑 Table of Contents
 
-- If you need browser interactivity (like form filling, navigation)
+- [Quick Start](#-quick-start)
+- [Project Structure](#-project-structure)
+- [Core Concepts](#-core-concepts)
+  - [Server vs Client Components](#server-vs-client-components)
+  - [Route Groups & Layouts](#route-groups--layouts)
+  - [Error Handling](#error-handling)
+  - [Loading UI](#loading-ui)
+- [Data Fetching](#-data-fetching)
+  - [Client-Side (useEffect)](#client-side-useeffect)
+  - [Server Components (Recommended)](#server-components-recommended)
+- [API Routes](#-api-routes)
+  - [Basic Route](#basic-route)
+  - [CRUD Operations](#crud-operations)
+  - [Dynamic Routes](#dynamic-routes)
+- [Caching Strategies](#-caching-strategies)
+  - [Cache Types](#cache-types)
+  - [use cache Directive](#use-cache-directive)
+  - [Cache Configuration](#cache-configuration)
+- [Metadata & SEO](#-metadata--seo)
+  - [Static Metadata](#1-static-metadata-config-based)
+  - [Dynamic Metadata](#2-dynamic-metadata-content-based)
+  - [File-Based Metadata](#3-file-based-metadata)
+- [Performance Features](#-performance-features)
+  - [Turbopack](#turbopack)
+  - [React Compiler](#react-compiler)
+- [Build Adapters](#-build-adapters-alpha)
 
-### Client Components
+---
 
-- Rendered on the browser
-- add 'use client' at top of the component
+## 🚀 Quick Start
 
-- Rule: Use server side component untill you need client side and get an error
+```bash
+# Install dependencies
+npm install
 
-### React Compiler - compile your code at build time and then render it accordingly
+# Run development server (with Turbopack)
+npm run dev
 
-`npm install babel-plugin-react-compiler@latest` and set reactCompiler:true in next.config.js
+# Build for production
+npm run build
 
-## Topics
+# Start production server
+npm start
+```
 
-- Dynamic Routes (:id)
-- Route Groups ( (in brackets) you can give them separate layouts, but you must keep a root layout file in the app directory /app/layout.tsx)
-- Error Handling (error.tsx file and global-error.tsx) nearest error file
-- Loading UI
-- unauthorized and forbidden files
+---
 
-### Data Fetching
-
-- Usual useEffect method of react (have a look at /components/clientDataFetcher.tsx)
-- Next.js Recommended: Server Components (have a look at /components/dataFetcher.tsx)
-
-- Benefits
-- - Reduced HMR Cache (Hot Model Reloading ) Cache Server Components to reduce build time api calls, fast responses
-- - Few lines of code
-- - Good for SEO
-- - Reduced FCP
-- - Automatic Request Deduplication (improve performance, same data is requested multiple times at once, only one request is sent)
-- - Improveed Security (protect api keys)
-- - Reduced Network Waterfall (No sequential requests but can be parallelized)
-
-### API routes
-
-- Create /api in /app and then create route.ts for your route (/api is not necessary, it can be any name) and put the code in it (see file /app/api/route.ts)
-- Check the book library mock app in /app/api/books/route.ts (GET and POST routes)
-- Check /app/api/books/[id]/route.ts for DELETE and PATCH
-- Check /app/books to see the apis running
-
-### Caching
-
-Browser cache(Saves static files locally)
-Server cache (Stores pre-rendered pages and API responses)
-Data cache (Remembers fetched data to avoid repeat requests)
-
-- SSG (Static Site Gen - generates HTML at build time, serve static files instantly to users), ISR (Incremental Static Regeneration - update static pages after they're built and deployed ), PPR (Partial PreRendering - Static Components are Prerendered and some are not) will be decided by next.js based on you telling it what to cache
-- Enable Cache: next.config.ts and adding cacheComponents: true
-- Mark Routes, Components or functions with 'use cache' to cache it and reuse the output it if inputs haven't changed (place it at top)
-- - Prerenders at build time
-- - stores it in memory
-- - Revalidates it automatically every 15 minutes by default
-- - use cacheLife from next/cache to cache data for the time you want and also can define in next config and use cacheTag('data') for easier Revalidation
-- - cacheLife controls "when to clear"
-- - cacheTag controls "what to clear"
-- - To refresh instantly, you can use revalidate() or revalidateTag()
-- - PPR: With cache component enabled, the static parts marked with 'use cache' will be prerendered automatically and the dynamic ones are suspended in the ui
+## 📁 Project Structure
 
 ```
-cacheLife : {
+app/
+├── layout.tsx              # Root layout (required)
+├── globals.css             # Global styles
+├── loader.tsx              # Loading UI component
+├── error.tsx               # Error boundary
+├── global-error.tsx        # Global error boundary
+│
+├── (root)/                 # Route group with Navbar/Footer layout
+│   ├── layout.tsx          # → Wraps: Navbar + {children} + Footer
+│   ├── page.tsx            # → /
+│   ├── about/page.tsx      # → /about (throws error for demo)
+│   ├── books/page.tsx      # → /books (fetches from API)
+│   └── client-fetcher/     # → /client-fetcher
+│       └── page.tsx
+│
+├── (dashboard)/            # Route group with Sidebar layout
+│   ├── layout.tsx          # → Wraps: Sidebar + {children}
+│   └── dashboard/page.tsx  # → /dashboard
+│
+└── api/                    # API routes
+    ├── route.ts            # → GET /api
+    ├── db.ts               # Mock database
+    └── books/
+        ├── route.ts        # → GET, POST /api/books
+        └── [id]/route.ts   # → PUT, DELETE /api/books/:id
+
+components/
+├── hello.tsx               # Client component example
+├── clientDataFetcher.tsx   # Client-side data fetching
+└── dataFetcher.tsx         # Server component data fetching
+```
+
+---
+
+## 🧠 Core Concepts
+
+### Server vs Client Components
+
+| Aspect        | Server Components                 | Client Components            |
+| ------------- | --------------------------------- | ---------------------------- |
+| Rendering     | Server → sends HTML               | Browser                      |
+| Directive     | Default (none needed)             | `'use client'` at top        |
+| Use for       | Data fetching, secrets, DB access | Interactivity, forms, events |
+| Best practice | Use by default                    | Use only when needed         |
+
+**📍 Examples:**
+
+- Server: [`app/(root)/page.tsx`](<app/(root)/page.tsx>) - logs on server
+- Client: [`components/hello.tsx`](components/hello.tsx) - logs on browser
+
+```tsx
+// Server Component (default)
+const ServerPage = () => {
+  console.log("Runs on server"); // Check terminal
+  return <div>Hello</div>;
+};
+
+// Client Component
+("use client");
+const ClientComponent = () => {
+  console.log("Runs on browser"); // Check browser console
+  return <button onClick={() => alert("Hi")}>Click</button>;
+};
+```
+
+> 💡 **Rule:** Use Server Components until you need client interactivity and get an error.
+
+---
+
+### Route Groups & Layouts
+
+Route groups `(folder)` organize routes **without affecting URL** and allow **different layouts**.
+
+| File                                 | URL          | Layout          |
+| ------------------------------------ | ------------ | --------------- |
+| `app/(root)/page.tsx`                | `/`          | Navbar + Footer |
+| `app/(root)/about/page.tsx`          | `/about`     | Navbar + Footer |
+| `app/(dashboard)/dashboard/page.tsx` | `/dashboard` | Sidebar         |
+
+**📍 Files:**
+
+- Root group layout: [`app/(root)/layout.tsx`](<app/(root)/layout.tsx>)
+- Dashboard group layout: [`app/(dashboard)/layout.tsx`](<app/(dashboard)/layout.tsx>)
+
+> ⚠️ You **must** keep a root `layout.tsx` in `/app` directory.
+
+---
+
+### Error Handling
+
+| File               | Scope                                | Location                                         |
+| ------------------ | ------------------------------------ | ------------------------------------------------ |
+| `error.tsx`        | Catches errors in that route segment | [`app/(root)/error.tsx`](<app/(root)/error.tsx>) |
+| `global-error.tsx` | Catches root layout errors           | [`app/global-error.tsx`](app/global-error.tsx)   |
+
+```tsx
+"use client"; // Required!
+
+const Error = ({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) => {
+  return (
+    <div>
+      <h1>Something went wrong!</h1>
+      <button onClick={reset}>Try again</button>
+    </div>
+  );
+};
+```
+
+**📍 Test it:** Visit `/about` to see error boundary in action.
+
+---
+
+### Loading UI
+
+Create `loading.tsx` for automatic loading states during navigation/data fetching.
+
+**📍 Example:** [`app/loader.tsx`](app/loader.tsx)
+
+```tsx
+const Loading = () => <div>Loading...</div>;
+export default Loading;
+```
+
+> Also supports: `unauthorized.tsx` and `forbidden.tsx` for auth states.
+
+---
+
+## 📡 Data Fetching
+
+### Client-Side (useEffect)
+
+Traditional React approach - renders loading state first, then fetches.
+
+**📍 File:** [`components/clientDataFetcher.tsx`](components/clientDataFetcher.tsx)
+
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+
+const ClientDataFetcher = () => {
+  const [data, setData] = useState([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const res = await fetch("https://api.example.com/data");
+      setData(await res.json());
+    };
+    fetchData();
+  }, []);
+
+  return <div>{/* render data */}</div>;
+};
+```
+
+---
+
+### Server Components (Recommended)
+
+Next.js recommended approach - fetches data on server, sends complete HTML.
+
+**📍 File:** [`components/dataFetcher.tsx`](components/dataFetcher.tsx)
+
+```tsx
+const DataFetcher = async () => {
+  const res = await fetch("https://api.example.com/data");
+  if (!res.ok) throw new Error("Failed to fetch");
+  const data = await res.json();
+
+  return <div>{/* render data */}</div>;
+};
+```
+
+**✅ Benefits:**
+| Benefit | Description |
+|---------|-------------|
+| Better SEO | Content rendered on server |
+| Reduced FCP | Faster First Contentful Paint |
+| Fewer lines | No useState/useEffect boilerplate |
+| Security | API keys stay on server |
+| Deduplication | Same requests are automatically deduped |
+| No waterfall | Requests can be parallelized |
+| HMR Cache | Cached to reduce build-time API calls |
+
+---
+
+## 🔌 API Routes
+
+### Basic Route
+
+Create `route.ts` in any folder under `/app` to create an API endpoint.
+
+**📍 File:** [`app/api/route.ts`](app/api/route.ts) → `GET /api`
+
+```ts
+export async function GET(request: Request) {
+  return Response.json({ message: "Hello World!" });
+}
+```
+
+---
+
+### CRUD Operations
+
+**📍 File:** [`app/api/books/route.ts`](app/api/books/route.ts)
+
+```ts
+// GET /api/books
+export async function GET(request: Request) {
+  return Response.json(books);
+}
+
+// POST /api/books
+export async function POST(request: Request) {
+  const book = await request.json();
+  books.push(book);
+  return Response.json(book);
+}
+```
+
+---
+
+### Dynamic Routes
+
+Use `[param]` folder syntax for dynamic segments.
+
+**📍 File:** [`app/api/books/[id]/route.ts`](app/api/books/[id]/route.ts)
+
+```ts
+// PUT /api/books/:id
+export async function PUT(
+  request: Request,
+  context: { params: { id: string } }
+) {
+  const id = +context.params.id;
+  const book = await request.json();
+  // Update logic...
+  return Response.json(book);
+}
+
+// DELETE /api/books/:id
+export async function DELETE(
+  request: Request,
+  context: { params: { id: string } }
+) {
+  const id = +context.params.id;
+  // Delete logic...
+  return Response.json({ success: true });
+}
+```
+
+**📍 Test endpoints:**
+
+- `GET /api/books` - List all books
+- `POST /api/books` - Create book
+- `PUT /api/books/1` - Update book
+- `DELETE /api/books/1` - Delete book
+
+---
+
+## 💾 Caching Strategies
+
+### Cache Types
+
+| Type              | What it does                                    |
+| ----------------- | ----------------------------------------------- |
+| **Browser Cache** | Saves static files locally                      |
+| **Server Cache**  | Stores pre-rendered pages & API responses       |
+| **Data Cache**    | Remembers fetched data to avoid repeat requests |
+
+### Rendering Strategies (Auto-decided by Next.js)
+
+| Strategy | Description                                                        |
+| -------- | ------------------------------------------------------------------ |
+| **SSG**  | Static Site Generation - HTML at build time                        |
+| **ISR**  | Incremental Static Regeneration - updates static pages post-deploy |
+| **PPR**  | Partial Pre-Rendering - mix of static + dynamic components         |
+
+---
+
+### `use cache` Directive
+
+Mark components, routes, or functions to cache their output.
+
+```tsx
+"use cache";
+
+async function CachedComponent() {
+  const data = await fetchData(); // Cached!
+  return <div>{data}</div>;
+}
+```
+
+**Behavior:**
+
+- Pre-renders at build time
+- Stores in memory
+- Auto-revalidates every **15 minutes** (default)
+
+---
+
+### Cache Configuration
+
+**Enable in `next.config.ts`:**
+
+```ts
+const nextConfig = {
+  cacheComponents: true, // Enable component caching
+};
+```
+
+**Custom cache lifetime:**
+
+```tsx
+import { cacheLife, cacheTag } from "next/cache";
+
+async function getData() {
+  "use cache";
+  cacheLife("twoweeks"); // How long to cache
+  cacheTag("products"); // Tag for targeted revalidation
+
+  return await fetchProducts();
+}
+```
+
+**Define custom cache profiles in `next.config.ts`:**
+
+```ts
+const nextConfig = {
+  cacheLife: {
     twoweeks: {
-    stale: 60*5,
-    revalidate: 60*60*24*14,
-    expire: 60*60*24\*365
-    } }
+      stale: 60 * 5, // Serve stale for 5 min
+      revalidate: 60 * 60 * 24 * 14, // Revalidate after 2 weeks
+      expire: 60 * 60 * 24 * 365, // Expire after 1 year
+    },
+  },
+};
 ```
 
-### Build Adapters (in Alpha)
+**Manual revalidation:**
 
-- You and Hosting providers can hook directly into build pipeline and customize it
-- Adapters can Modify your Next.js config at build time, optimize the final build output, adjust how your app runs
-- Benefits
-  Zero Config deployments
-  Environment specific optimizations
-  Freedom from being tied to one provider
+```ts
+import { revalidateTag, revalidatePath } from "next/cache";
 
-### Metadata and SEO
+// Revalidate by tag
+revalidateTag("products");
 
-1. Config based (Static metadata, won't change)
-   Create javascript file as metadata and add seo properties there
-
+// Revalidate by path
+revalidatePath("/products");
 ```
+
+| Function           | Purpose                               |
+| ------------------ | ------------------------------------- |
+| `cacheLife()`      | Controls **when** to clear cache      |
+| `cacheTag()`       | Controls **what** to clear (targeted) |
+| `revalidateTag()`  | Manually refresh tagged cache         |
+| `revalidatePath()` | Manually refresh path cache           |
+
+---
+
+## 🏷️ Metadata & SEO
+
+### 1. Static Metadata (Config-based)
+
+Export `metadata` object for pages with fixed SEO data.
+
+```tsx
 export const metadata = {
-    title: "Home | Next.js",
-    description: "Generated by create next app",
+  title: "Home | My App",
+  description: "Welcome to my application",
+  openGraph: {
+    title: "Home",
+    images: ["/og-image.png"],
+  },
+};
+```
+
+---
+
+### 2. Dynamic Metadata (Content-based)
+
+Use `generateMetadata` for dynamic pages (e.g., blog posts).
+
+```tsx
+export async function generateMetadata({ params }: { params: { id: string } }) {
+  const post = await getPost(params.id);
+
+  return {
+    title: `${post.title} | My Blog`,
+    description: post.excerpt,
     openGraph: {
-        ...openGraphImage,
-        title: 'Home'
-    }
+      title: post.title,
+      description: post.excerpt,
+      images: [post.image],
+    },
+    twitter: {
+      title: post.title,
+      description: post.excerpt,
+      images: [post.image],
+    },
+  };
 }
 ```
 
-2. Dynamic Metadata (based on content, like Blog Title) (Medium Priority) (Preferred)
+---
 
-```
-export async function generateMetadata({params}){
-    const {id} = params;
-    const resource = await getResourceById({id})
+### 3. File-Based Metadata
 
-    const title = resource.title + " | Developer Junaid";
-    const seoDescription = "Free resources database containing ebooks, guides and videos";
+Place these files in `/app` for automatic SEO:
 
-    return {
-        title,
-        description: seoDescription,
-        other: {
-            "og:title": title,
-            "og:description": seoDescription,
-            "og:image": resource.image,
-            "twitter:title": title,
-            "twitter:description": seoDescription,
-            "twitter:image": resource.image,
-        }
-    }
-}
-```
+| File                  | Purpose                           |
+| --------------------- | --------------------------------- |
+| `robots.txt`          | Search engine crawling rules      |
+| `sitemap.xml`         | Site structure for search engines |
+| `favicon.ico`         | Browser tab icon                  |
+| `icon.png`            | App icon                          |
+| `apple-icon.png`      | iOS home screen icon              |
+| `opengraph-image.png` | Social sharing preview            |
+| `twitter-image.png`   | Twitter card image                |
 
-3. File based Metadata (High Priority)
-
-- Create app/robots.txt
+**robots.txt:**
 
 ```
 User-Agent: *
 Allow: /
 Disallow: /private/
-
-Sitemap: https://acme.com/sitemap.xml
+Sitemap: https://example.com/sitemap.xml
 ```
 
-- Create app/sitemap.xml
+**sitemap.xml:**
 
-```
+```xml
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url>
-<loc> https://acme.com</loc>
-<lastmod>2023-04-06T15:02:24.021Z</lastmod>
-<changefreq>yearly</changefreq>
-<priority>1</priority>
-</url>
+  <url>
+    <loc>https://example.com</loc>
+    <lastmod>2024-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1</priority>
+  </url>
 </urlset>
 ```
 
-- You can use all of these (with right names and Next.js will add it for you in the html automatically)
-  <img src="./public/meta-icons.png"></img>
-  <img src="./public/meta-opengraph.png"></img>
-  <img src="./public/meta-other-icons.png"></img>
-  <img src="./public/meta-all.png"></img>
+**📍 Reference images:** Check `/public/meta-*.png` for icon conventions.
+
+---
+
+## ⚡ Performance Features
+
+### Turbopack
+
+Rust-based bundler for faster development compilation.
+
+```bash
+# Enabled by default in Next.js 16
+npm run dev
+```
+
+**📍 Config:** [`next.config.ts`](next.config.ts)
+
+```ts
+experimental: {
+  turbopackFileSystemCacheForDev: true,  // Extra caching
+}
+```
+
+---
+
+### React Compiler
+
+Automatically optimizes React code at build time (auto-memoization).
+
+**Setup:**
+
+```bash
+npm install babel-plugin-react-compiler@latest
+```
+
+**📍 Config:** [`next.config.ts`](next.config.ts)
+
+```ts
+const nextConfig = {
+  reactCompiler: true,
+};
+```
+
+---
+
+## 🔧 Build Adapters (Alpha)
+
+Adapters let hosting providers customize the build pipeline.
+
+**Benefits:**
+
+- ✅ Zero-config deployments
+- ✅ Environment-specific optimizations
+- ✅ Freedom from vendor lock-in
+
+**Capabilities:**
+
+- Modify Next.js config at build time
+- Optimize final build output
+- Adjust runtime behavior
+
+---
+
+## 📖 Quick Reference
+
+| Concept            | File Pattern  | Example                         |
+| ------------------ | ------------- | ------------------------------- |
+| Page               | `page.tsx`    | `app/about/page.tsx` → `/about` |
+| Layout             | `layout.tsx`  | Wraps children routes           |
+| Loading            | `loading.tsx` | Suspense fallback               |
+| Error              | `error.tsx`   | Error boundary                  |
+| Route Group        | `(folder)`    | `(dashboard)/` - no URL impact  |
+| Dynamic Route      | `[param]`     | `[id]/page.tsx` → `/123`        |
+| API Route          | `route.ts`    | `app/api/users/route.ts`        |
+| Catch-all          | `[...slug]`   | `app/docs/[...slug]/page.tsx`   |
+| Optional Catch-all | `[[...slug]]` | Matches with or without params  |
+
+---
+
+## 🔗 Useful Links
+
+- [Next.js 16 Docs](https://nextjs.org/docs)
+- [React 19 Docs](https://react.dev)
+- [Tailwind CSS 4](https://tailwindcss.com)
+
+---
+
+<div align="center">
+  <sub>Built for learning and quick reference 🚀</sub>
+</div>
